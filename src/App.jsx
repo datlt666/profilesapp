@@ -1,122 +1,104 @@
-import { useState } from 'react'
-import heroImg from './assets/hero.png'
-import reactLogo from './assets/react.svg'
-import viteLogo from './assets/vite.svg'
-import './App.css'
+import { useState, useEffect } from 'react'
+import {
+  Button,
+  Heading,
+  Flex,
+  View,
+  Grid,
+  Divider,
+  Alert,
+  Text,
+} from '@aws-amplify/ui-react'
+import { useAuthenticator } from '@aws-amplify/ui-react'
+import { Amplify } from 'aws-amplify'
+import '@aws-amplify/ui-react/styles.css'
+import { generateClient } from 'aws-amplify/data'
+import outputs from '../amplify_outputs.json'
 
-function App() {
-  const [count, setCount] = useState(0)
+Amplify.configure(outputs)
+
+/**
+ * @type {import('aws-amplify/data').Client<import('../amplify/data/resource').Schema>}
+ */
+const client = generateClient({
+  authMode: 'userPool',
+})
+
+export default function App() {
+  const [profiles, setProfiles] = useState(null)
+  const [loadFailed, setLoadFailed] = useState(false)
+  const { signOut } = useAuthenticator((context) => [context.user])
+
+  useEffect(() => {
+    let active = true
+
+    async function fetchUserProfiles() {
+      try {
+        const { data, errors } = await client.models.UserProfile.list()
+        if (active) {
+          if (errors?.length) {
+            setLoadFailed(true)
+          } else {
+            setProfiles(data)
+          }
+        }
+      } catch {
+        if (active) setLoadFailed(true)
+      }
+    }
+
+    fetchUserProfiles()
+    return () => {
+      active = false
+    }
+  }, [])
 
   return (
-    <>
-      <section id="center">
-        <div className="hero">
-          <img src={heroImg} className="base" width="170" height="179" alt="" />
-          <img src={reactLogo} className="framework" alt="React logo" />
-          <img src={viteLogo} className="vite" alt="Vite logo" />
-        </div>
-        <div>
-          <h1>Get started</h1>
-          <p>
-            Edit <code>src/App.jsx</code> and save to test <code>HMR</code>
-          </p>
-        </div>
-        <button
-          type="button"
-          className="counter"
-          onClick={() => setCount((count) => count + 1)}
+    <Flex
+      className="App"
+      justifyContent="center"
+      alignItems="center"
+      direction="column"
+      width="70%"
+      margin="0 auto"
+    >
+      <Heading level={1}>My Profile</Heading>
+      <Divider />
+      {loadFailed && (
+        <Alert variation="error">Could not load your profile.</Alert>
+      )}
+      {!loadFailed && profiles === null && (
+        <Text role="status">Loading your profile…</Text>
+      )}
+      {profiles?.length === 0 && <Text role="status">No profile found.</Text>}
+      {profiles?.length > 0 && (
+        <Grid
+          margin="3rem 0"
+          autoFlow="column"
+          justifyContent="center"
+          gap="2rem"
+          alignContent="center"
         >
-          Count is {count}
-        </button>
-      </section>
-
-      <div className="ticks"></div>
-
-      <section id="next-steps">
-        <div id="docs">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#documentation-icon"></use>
-          </svg>
-          <h2>Documentation</h2>
-          <p>Your questions, answered</p>
-          <ul>
-            <li>
-              <a href="https://vite.dev/" target="_blank">
-                <img className="logo" src={viteLogo} alt="" />
-                Explore Vite
-              </a>
-            </li>
-            <li>
-              <a href="https://react.dev/" target="_blank">
-                <img className="button-icon" src={reactLogo} alt="" />
-                Learn more
-              </a>
-            </li>
-          </ul>
-        </div>
-        <div id="social">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#social-icon"></use>
-          </svg>
-          <h2>Connect with us</h2>
-          <p>Join the Vite community</p>
-          <ul>
-            <li>
-              <a href="https://github.com/vitejs/vite" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#github-icon"></use>
-                </svg>
-                GitHub
-              </a>
-            </li>
-            <li>
-              <a href="https://chat.vite.dev/" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#discord-icon"></use>
-                </svg>
-                Discord
-              </a>
-            </li>
-            <li>
-              <a href="https://x.com/vite_js" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#x-icon"></use>
-                </svg>
-                X.com
-              </a>
-            </li>
-            <li>
-              <a href="https://bsky.app/profile/vite.dev" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#bluesky-icon"></use>
-                </svg>
-                Bluesky
-              </a>
-            </li>
-          </ul>
-        </div>
-      </section>
-
-      <div className="ticks"></div>
-      <section id="spacer"></section>
-    </>
+          {profiles.map((userprofile) => (
+            <Flex
+              key={userprofile.id || userprofile.email}
+              direction="column"
+              justifyContent="center"
+              alignItems="center"
+              gap="2rem"
+              border="1px solid #ccc"
+              padding="2rem"
+              borderRadius="5%"
+              className="box"
+            >
+              <View>
+                <Heading level="3">{userprofile.email}</Heading>
+              </View>
+            </Flex>
+          ))}
+        </Grid>
+      )}
+      <Button onClick={signOut}>Sign Out</Button>
+    </Flex>
   )
 }
-
-export default App
